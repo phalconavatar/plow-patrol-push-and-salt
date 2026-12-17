@@ -264,6 +264,7 @@
     const solid = new Uint8Array(n);
     const zoneOf = new Int8Array(n).fill(-1);
     const wet = new Uint8Array(n);
+    const pole = new Uint8Array(n);
     const inRect = (r, f) => {
       for (let y = Math.max(0, r.y); y < Math.min(H, r.y + r.h); y++)
         for (let x = Math.max(0, r.x); x < Math.min(W, r.x + r.w); x++) f(y * W + x);
@@ -273,12 +274,12 @@
     (L.clear || []).forEach((r) => inRect(r, (i) => { grid[i] = 0; }));
     (L.obstacles || []).forEach((o) => {
       const r = o.type === 'pole' ? { x: o.x, y: o.y, w: 1, h: 1 } : o;
-      inRect(r, (i) => { solid[i] = 1; grid[i] = 0; });
+      inRect(r, (i) => { solid[i] = 1; grid[i] = 0; if (o.type === 'pole') pole[i] = 1; });
     });
     L.zones.forEach((z, zi) => inRect(z, (i) => { zoneOf[i] = zi; grid[i] = 0; }));
     if (L.snow === 'wet') wet.fill(1);
     (L.wet || []).forEach((r) => inRect(r, (i) => { wet[i] = 1; }));
-    return { grid, solid, zoneOf, wet };
+    return { grid, solid, zoneOf, wet, pole };
   }
 
   // The sidewalk is one tile wide all the way round the lot, walked as a loop
@@ -323,7 +324,7 @@
   function startLevel(idx) {
     const L = LEVELS[idx];
     jobIdx = idx;
-    const { grid, solid, zoneOf, wet } = buildLevel(L);
+    const { grid, solid, zoneOf, wet, pole } = buildLevel(L);
     let total = 0;
     for (let i = 0; i < grid.length; i++) total += grid[i];
     const lotIdx = [];
@@ -358,7 +359,7 @@
       stats,
       stage: 'clear', // clear | salt | open
       zones: L.zones.map((z) => ({ ...z, cap: z.capacity * (total + fallExpected), fill: 0, shown: 0, full: false, flash: 0 })),
-      wet, lotIdx, snowfall: L.snowfall || null, fallen: 0, fallAcc: 0, walkAcc: 0,
+      wet, pole, lotIdx, snowfall: L.snowfall || null, fallen: 0, fallAcc: 0, walkAcc: 0,
       piles: [],
       truck: {
         x: L.truck.x, y: L.truck.y, a: L.truck.angle, vx: 0, vy: 0,
@@ -419,14 +420,15 @@
     if (x < 0 || y < 0 || x >= S.W || y >= S.H) return -1;
     return (y | 0) * S.W + (x | 0);
   }
-  function blockedPoint(x, y) {
-    if (x < 0.02 || y < 0.02 || x > S.W - 0.02 || y > S.H - 0.02) return true;
+  // 0 = free, 1 = inside a full drop zone, 2 = a real wall (edge, car, pole, island)
+  function blockedPoint(x, y, blade) {
+    if (x < 0.02 || y < 0.02 || x > S.W - 0.02 || y > S.H - 0.02) return 2;
     const i = tileAt(x, y);
-    if (i < 0) return true;
-    if (S.solid[i]) return true;
-    const z = S.zoneOf[i];
-    return z >= 0 && S.zones[z].full;
+    if (i >= 0 && S.pole[i]) return 0; // lamp posts are round bumps, handled by polePen()
+    if (i < 0 || S.solid[i]) return 2;
+    return fullZoneTile(i) ? 1 : 0;
   }
+  function fullZoneTile(i) { const z = S.zoneOf[i]; return z >= 0 && S.zones[z].full; }
 
   function collisionCount(x, y, a, withPile) {
     const T = C.truck, hl = T.length / 2, hw = T.width / 2, bw = S.stats.bladeWidth / 2 - 0.05, bf = T.bladeOffset + 0.2;
@@ -435,12 +437,30 @@
       [bf, -bw], [bf, bw], [bf, 0], [bf, -bw / 2], [bf, bw / 2],
     ];
     if (withPile) pts.push([pilePointOffset(), 0]);
-    let n = 0;
-    for (const [lx, ly] of pts) {
+    let walls = 0, zones = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const [lx, ly] = pts[k];
       const [wx, wy] = toWorld(x, y, a, lx, ly);
-      if (blockedPoint(wx, wy)) n++;
+      const b = blockedPoint(wx, wy);
+      if (b === 2) walls++; else if (b === 1) zones++;
     }
-    return n;
+    return { walls, zones, n: walls + zones };
+  }
+  // Lamp posts: the blade slips past them, but the truck body bumps into them like a
+  // round post. Returns how far the post sits inside the body, measured sideways, so
+  // the truck can ease off it sideways and carry on.
+  const POLE_R = 0.4;
+  function polePen(x, y, a) {
+    const hl = C.truck.length / 2 + POLE_R, hw = C.truck.width / 2 + POLE_R;
+    const c = Math.cos(a), s = Math.sin(a);
+    let pen = 0;
+    for (const o of S.L.obstacles) {
+      if (o.type !== 'pole') continue;
+      const dx = o.x + 0.5 - x, dy = o.y + 0.5 - y;
+      const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+      if (Math.abs(lx) < hl && Math.abs(ly) < hw) pen += hw - Math.abs(ly);
+    }
+    return pen;
   }
   function pilePointOffset() { return C.truck.bladeOffset + 0.6; }
 
@@ -448,10 +468,38 @@
   function tryMove(nx, ny, na) {
     const t = S.truck, withPile = S.stage === 'clear' && !t.reversing && t.blade > 0.05;
     const before = collisionCount(t.x, t.y, t.a, withPile);
-    const ok = (x, y, a) => { const n = collisionCount(x, y, a, withPile); return n === 0 || n < before; };
+    const pen0 = polePen(t.x, t.y, t.a);
+    const ci = tileAt(t.x, t.y);
+    const trapped = ci >= 0 && fullZoneTile(ci); // the zone filled up with the truck in it
+    const ok = (x, y, a) => {
+      const pen = polePen(x, y, a);
+      if (pen > 1e-6 && pen >= pen0 - 1e-6) return false; // never further onto a post
+      const c = collisionCount(x, y, a, withPile);
+      if (c.n === 0 || c.n < before.n) return true;
+      // inside a full zone the truck may drive and turn freely to get out, but never through real walls
+      if (trapped) return c.walls <= before.walls;
+      return before.zones > 0 && c.walls <= before.walls && c.zones <= before.zones;
+    };
     if (ok(nx, ny, na)) { t.x = nx; t.y = ny; t.a = na; return 'full'; }
     if (na !== t.a && ok(t.x, t.y, na)) { t.a = na; return 'turn'; }
     if (ok(nx, ny, t.a)) { t.x = nx; t.y = ny; return 'slide'; }
+    // glancing off a lamp post or a car corner: ease sideways around it, a bit at a time
+    const step = Math.hypot(nx - t.x, ny - t.y);
+    if (step > 1e-4) {
+      const px = -Math.sin(t.a), py = Math.cos(t.a);
+      for (const k of [0.7, -0.7, 1.4, -1.4]) {
+        const sx = nx + px * step * k, sy = ny + py * step * k;
+        if (ok(sx, sy, t.a)) { t.x = sx; t.y = sy; return 'slide'; }
+      }
+      // a post is in the way: step sideways, toward whichever side gets clear of it sooner
+      if (polePen(nx, ny, t.a) > 0) {
+        const k = polePen(nx + px * step, ny + py * step, t.a) <= polePen(nx - px * step, ny - py * step, t.a) ? 1 : -1;
+        for (const kk of [k, -k]) {
+          const sx = t.x + px * step * kk, sy = t.y + py * step * kk;
+          if (ok(sx, sy, t.a)) { t.x = sx; t.y = sy; return 'slide'; }
+        }
+      }
+    }
     return 'none';
   }
 
@@ -603,8 +651,17 @@
   function dropBladePile() {
     const t = S.truck;
     if (t.blade <= 1e-6) return;
-    let [x, y] = toWorld(t.x, t.y, t.a, C.truck.bladeOffset + 0.7, 0);
-    x = clamp(x, 0.3, S.W - 0.3); y = clamp(y, 0.3, S.H - 0.3);
+    // Drop it in front of the blade, but never inside a full zone or a wall where nobody
+    // could reach it again: step back toward the truck until the spot is free.
+    let x, y;
+    for (const off of [C.truck.bladeOffset + 0.7, C.truck.bladeOffset + 0.2, C.truck.bladeOffset - 0.4, 0.4, -0.6, -1.6, -2.6]) {
+      [x, y] = toWorld(t.x, t.y, t.a, off, 0);
+      x = clamp(x, 0.3, S.W - 0.3); y = clamp(y, 0.3, S.H - 0.3);
+      const i = tileAt(x, y);
+      const [ax, ay] = toWorld(t.x, t.y, t.a, off + 1, 0);
+      const ahead = tileAt(clamp(ax, 0.3, S.W - 0.3), clamp(ay, 0.3, S.H - 0.3));
+      if (i >= 0 && !S.solid[i] && !fullZoneTile(i) && !(ahead >= 0 && fullZoneTile(ahead))) break;
+    }
     const amt = t.blade, w = t.bladeW;
     t.blade = 0; t.bladeW = 0;
     const i = tileAt(x, y);
@@ -623,7 +680,7 @@
     const m = Math.min(r * 0.5, 1);
     if (x < m || y < m || x > S.W - m || y > S.H - m) return false;
     const i = tileAt(x, y);
-    return i >= 0 && !S.solid[i];
+    return i >= 0 && !S.solid[i] && !fullZoneTile(i);
   }
 
   // Blade meets piles left on the ground. Returns false if a pile blocks the truck.
@@ -689,12 +746,33 @@
       if (i < 0 || S.zoneOf[i] < 0) continue;
       const z = S.zones[S.zoneOf[i]];
       const take = Math.min(p.amt, Math.max(0, z.cap - z.fill));
-      if (take <= 0) continue;
-      addToZone(z, take);
-      p.w *= (p.amt - take) / p.amt;
-      p.amt -= take;
-      if (p.amt < 1e-6) S.piles.splice(k, 1); else p.r = pileRadius(p.amt);
+      if (take > 0) {
+        addToZone(z, take);
+        p.w *= (p.amt - take) / p.amt;
+        p.amt -= take;
+        if (p.amt < 1e-6) { S.piles.splice(k, 1); continue; }
+        p.r = pileRadius(p.amt);
+      }
+      // what didn't fit spills out of the full zone onto the lot, toward the truck,
+      // so it can still be pushed to another zone
+      if (z.full) movePileOut(p);
     }
+  }
+
+  function movePileOut(p) {
+    const t = S.truck;
+    let best = null, bd = Infinity;
+    for (let y = 0; y < S.H; y++)
+      for (let x = 0; x < S.W; x++) {
+        const i = y * S.W + x;
+        if (S.solid[i] || S.zoneOf[i] >= 0) continue;
+        // nearest free lot tile, preferring the truck's side of the zone
+        const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) + 0.15 * Math.hypot(x + 0.5 - t.x, y + 0.5 - t.y);
+        if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
+      }
+    if (!best) return;
+    p.x = best[0]; p.y = best[1];
+    puff(p.x, p.y, 'snow');
   }
 
   // ---------- falling snow ----------
@@ -2176,6 +2254,16 @@
     ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.25, 0, TAU); ctx.fill();
   }
 
+  function drawPolesOnTop() {
+    for (const o of S.L.obstacles || []) {
+      if (o.type !== 'pole') continue;
+      const x = o.x + 0.5, y = o.y + 0.5;
+      ctx.fillStyle = '#9aa1ab'; ctx.beginPath(); ctx.arc(x, y, 0.42, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#e2453c'; ctx.beginPath(); ctx.arc(x, y, 0.28, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#2b3036'; ctx.beginPath(); ctx.arc(x, y, 0.14, 0, TAU); ctx.fill();
+    }
+  }
+
   function drawObstacles() {
     for (const o of S.L.obstacles || []) {
       if (o.type === 'pole') {
@@ -2800,6 +2888,7 @@
     drawPiles();
     drawCars();
     drawTruck();
+    drawPolesOnTop();
     drawHelpers();
     drawParticles();
 
