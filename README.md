@@ -2,7 +2,7 @@
 
 A top-down snow plow game for kids aged 5 to 10. Push the snow off the parking lot into the drop zones, let your helpers clear the sidewalks, then salt the lot before the store opens. Every job pays money for upgrades to your truck and crew. Twenty jobs, from a tiny corner store to the airport parking lot. You can't lose.
 
-**Play it:** LIVE_LINK
+**Play it:** https://phalconavatar.github.io/plow-patrol-push-and-salt/
 
 ## Play on your own computer
 
