@@ -321,14 +321,52 @@
     };
   }
 
+  // Tiles the plow can reach: the truck's middle needs a 3x3 patch clear of walls, and the
+  // blade reaches about 3 tiles from there. Everything else is sheltered.
+  function shelterMask(L, solid) {
+    const W = L.w, H = L.h, n = W * H;
+    const stand = (x, y) => {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= W || Y >= H || solid[Y * W + X]) return false;
+      }
+      return true;
+    };
+    const reach = new Uint8Array(n);
+    const sx = clamp(Math.floor(L.truck.x), 1, W - 2), sy = clamp(Math.floor(L.truck.y), 1, H - 2);
+    const q = [sy * W + sx]; reach[q[0]] = 1;
+    while (q.length) {
+      const i = q.pop(), x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy, j = Y * W + X;
+        if (X < 0 || Y < 0 || X >= W || Y >= H || reach[j] || !stand(X, Y)) continue;
+        reach[j] = 1; q.push(j);
+      }
+    }
+    const near = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!reach[i]) continue;
+      const x = i % W, y = (i / W) | 0;
+      for (let Y = Math.max(0, y - 3); Y <= Math.min(H - 1, y + 3); Y++)
+        for (let X = Math.max(0, x - 3); X <= Math.min(W - 1, x + 3); X++) near[Y * W + X] = 1;
+    }
+    const out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (!near[i] && !solid[i]) out[i] = 1;
+    return out;
+  }
+
   function startLevel(idx) {
     const L = LEVELS[idx];
     jobIdx = idx;
     const { grid, solid, zoneOf, wet, pole } = buildLevel(L);
+    // Narrow gaps the plow can never get into (between parked cars, behind islands) stay
+    // sheltered: no snow lands there and they don't count toward the lot.
+    const sheltered = shelterMask(L, solid);
+    for (let i = 0; i < grid.length; i++) if (sheltered[i]) grid[i] = 0;
     let total = 0;
     for (let i = 0; i < grid.length; i++) total += grid[i];
     const lotIdx = [];
-    for (let i = 0; i < grid.length; i++) if (!solid[i] && zoneOf[i] < 0) lotIdx.push(i);
+    for (let i = 0; i < grid.length; i++) if (!solid[i] && zoneOf[i] < 0 && !sheltered[i]) lotIdx.push(i);
     const lotTiles = lotIdx.length;
     // zones are sized for the snow on the lot plus what will still fall during the job
     const fallExpected = L.snowfall ? L.snowfall.rate * L.snowfall.seconds * lotTiles : 0;
@@ -346,13 +384,13 @@
       for (let y = sp.y; y < sp.y + sp.h; y++)
         for (let x = sp.x; x < sp.x + sp.w; x++) {
           const i = y * L.w + x;
-          if (x >= 0 && y >= 0 && x < L.w && y < L.h && !solid[i] && zoneOf[i] < 0) sp.tiles.push(i);
+          if (x >= 0 && y >= 0 && x < L.w && y < L.h && !solid[i] && zoneOf[i] < 0 && !sheltered[i]) sp.tiles.push(i);
         }
       sp.snowy = true;
     });
 
     S = {
-      idx, L, W: L.w, H: L.h, grid, solid, zoneOf, lotTiles,
+      idx, L, W: L.w, H: L.h, grid, solid, zoneOf, lotTiles, sheltered,
       salted: new Uint8Array(grid.length),
       walks,
       factor: C.snowTypes[L.snow],
@@ -564,7 +602,7 @@
       addBlade(amt, amt * wpu);
       return;
     }
-    if (S.solid[i]) { addBlade(amt, amt * wpu); return; }
+    if (S.solid[i] || S.sheltered[i]) { addBlade(amt, amt * wpu); return; }
     const zi = S.zoneOf[i];
     if (zi >= 0) {
       const z = S.zones[zi];
@@ -660,7 +698,7 @@
       const i = tileAt(x, y);
       const [ax, ay] = toWorld(t.x, t.y, t.a, off + 1, 0);
       const ahead = tileAt(clamp(ax, 0.3, S.W - 0.3), clamp(ay, 0.3, S.H - 0.3));
-      if (i >= 0 && !S.solid[i] && !fullZoneTile(i) && !(ahead >= 0 && fullZoneTile(ahead))) break;
+      if (i >= 0 && !S.solid[i] && !S.sheltered[i] && !fullZoneTile(i) && !(ahead >= 0 && fullZoneTile(ahead))) break;
     }
     const amt = t.blade, w = t.bladeW;
     t.blade = 0; t.bladeW = 0;
@@ -680,7 +718,7 @@
     const m = Math.min(r * 0.5, 1);
     if (x < m || y < m || x > S.W - m || y > S.H - m) return false;
     const i = tileAt(x, y);
-    return i >= 0 && !S.solid[i] && !fullZoneTile(i);
+    return i >= 0 && !S.solid[i] && !S.sheltered[i] && !fullZoneTile(i);
   }
 
   // Blade meets piles left on the ground. Returns false if a pile blocks the truck.
@@ -765,7 +803,7 @@
     for (let y = 0; y < S.H; y++)
       for (let x = 0; x < S.W; x++) {
         const i = y * S.W + x;
-        if (S.solid[i] || S.zoneOf[i] >= 0) continue;
+        if (S.solid[i] || S.zoneOf[i] >= 0 || S.sheltered[i]) continue;
         // nearest free lot tile, preferring the truck's side of the zone
         const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) + 0.15 * Math.hypot(x + 0.5 - t.x, y + 0.5 - t.y);
         if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
@@ -1075,7 +1113,7 @@
       const a = Math.random() * TAU, d = 3 + Math.random() * 4;
       const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
       const i = tileAt(x, y);
-      if (i < 0 || S.solid[i] || S.zoneOf[i] >= 0) continue;
+      if (i < 0 || S.solid[i] || S.zoneOf[i] >= 0 || S.sheltered[i]) continue;
       S.items.push({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5, type, t: 0 });
       Sound.ding();
       return;
@@ -1233,7 +1271,7 @@
     }
     let clear = 0, salted = 0;
     for (let i = 0; i < S.grid.length; i++) {
-      if (S.solid[i] || S.zoneOf[i] >= 0) continue;
+      if (S.solid[i] || S.zoneOf[i] >= 0 || S.sheltered[i]) continue;
       if (S.grid[i] < C.clearDepth && !covered[i]) clear++;
       if (S.salted[i]) salted++;
     }
@@ -1339,12 +1377,59 @@
     }
     stalls.sort((a, b) => Math.abs(a - S.W / 2) - Math.abs(b - S.W / 2));
     const colors = ['#e2453c', '#2f6db5', '#2fa84f', '#8e44ad', '#f1c40f', '#16a085'];
-    const midY = Math.min(S.H - 3, 7);
-    S.cars = stalls.slice(0, C.opening.cars).map((sx, k) => ({
-      path: [[ex, S.H + 3], [ex, midY], [sx, midY], [sx, 2.2]],
-      seg: 0, x: ex, y: S.H + 3, a: -Math.PI / 2,
-      delay: k * 0.9, color: colors[k % colors.length], parked: false,
-    }));
+    S.cars = [];
+    for (const sx of stalls) {
+      if (S.cars.length >= C.opening.cars) break;
+      const route = carRoute(ex, sx);
+      if (!route) continue; // no way through to this stall
+      const k = S.cars.length;
+      S.cars.push({
+        path: [[ex, S.H + 3], ...route, [sx, 2.2]],
+        seg: 0, x: ex, y: S.H + 3, a: -Math.PI / 2,
+        delay: k * 0.9, color: colors[k % colors.length], parked: false,
+      });
+    }
+  }
+
+  // A route for an arriving car from the driveway to just below its stall, around parked
+  // cars, islands, lawns, buildings and drop zones (cars are 2 wide, so they need a 3x3 gap).
+  function carRoute(ex, sx) {
+    const W = S.W, H = S.H;
+    const freeTile = (x, y) => x < 0 || y < 0 || x >= W || y >= H || (!S.solid[y * W + x] && S.zoneOf[y * W + x] < 0);
+    const fits = (x, y) => {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!freeTile(x + dx, y + dy)) return false;
+      return true;
+    };
+    const start = [Math.floor(ex), H - 1];
+    const goalY = 5;
+    const goal = (x, y) => y === goalY && (x === sx || x === sx - 1);
+    const prev = new Int32Array(W * H).fill(-2);
+    const q = [start[1] * W + start[0]];
+    prev[q[0]] = -1;
+    let found = -1;
+    for (let h = 0; h < q.length; h++) {
+      const i = q[h], x = i % W, y = (i / W) | 0;
+      if (goal(x, y)) { found = i; break; }
+      for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+        const X = x + dx, Y = y + dy, j = Y * W + X;
+        if (X < 0 || Y < 0 || X >= W || Y >= H || prev[j] !== -2) continue;
+        if (!fits(X, Y) && !goal(X, Y)) continue;
+        prev[j] = i; q.push(j);
+      }
+    }
+    if (found < 0) return null;
+    const pts = [];
+    for (let i = found; i >= 0; i = prev[i]) pts.push([(i % W) + 0.5, ((i / W) | 0) + 0.5]);
+    pts.reverse();
+    pts[pts.length - 1] = [sx, goalY + 0.5];
+    // keep only the corners
+    const out = [pts[0]];
+    for (let k = 1; k < pts.length - 1; k++) {
+      const [ax, ay] = out[out.length - 1], [bx, by] = pts[k], [cx, cy] = pts[k + 1];
+      if (Math.sign(bx - ax) !== Math.sign(cx - bx) || Math.sign(by - ay) !== Math.sign(cy - by)) out.push(pts[k]);
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
   }
 
   function updateOpening() {
@@ -2264,6 +2349,39 @@
     }
   }
 
+  // A snowy lawn that cuts into the lot: curb, grass under snow, and a grid of trees.
+  function drawLawn(o) {
+    ctx.fillStyle = '#8a929c'; ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#d3e6d6'; ctx.fillRect(o.x + 0.2, o.y + 0.2, o.w - 0.4, o.h - 0.4);
+    // little drifts on the grass
+    ctx.fillStyle = '#eef6f0';
+    for (let y = o.y + 1; y < o.y + o.h - 0.5; y += 2.5)
+      for (let x = o.x + 1 + ((y | 0) % 2); x < o.x + o.w - 0.5; x += 3.5) {
+        ctx.beginPath(); ctx.ellipse(x, y, 0.8, 0.35, 0, 0, TAU); ctx.fill();
+      }
+    const step = 4;
+    for (let ty = o.y + 2; ty < o.y + o.h - 1; ty += step)
+      for (let tx = o.x + 2 + (Math.round((ty - o.y) / step) % 2) * 2; tx < o.x + o.w - 1; tx += step) {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.arc(tx + 0.15, ty + 0.2, 0.9, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#3f7f50'; ctx.beginPath(); ctx.arc(tx, ty, 0.9, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(tx - 0.2, ty - 0.2, 0.5, 0, TAU); ctx.fill();
+      }
+  }
+
+  // A building seen from above: a flat roof with snow on it, vents, and a coloured trim.
+  function drawBuilding(o) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(o.x + 0.25, o.y + 0.3, o.w, o.h);
+    ctx.fillStyle = o.color || '#b0453a'; ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#e9eef5'; ctx.fillRect(o.x + 0.45, o.y + 0.45, o.w - 0.9, o.h - 0.9);
+    ctx.fillStyle = 'rgba(150,170,200,0.35)';
+    for (let y = o.y + 1.5; y < o.y + o.h - 1; y += 3) ctx.fillRect(o.x + 0.45, y, o.w - 0.9, 0.12);
+    for (let vy = o.y + 2; vy < o.y + o.h - 1.5; vy += 5)
+      for (let vx = o.x + 2.5; vx < o.x + o.w - 2; vx += 6) {
+        ctx.fillStyle = '#9aa4b2'; ctx.fillRect(vx - 0.7, vy - 0.5, 1.4, 1.0);
+        ctx.fillStyle = '#6b7684'; ctx.beginPath(); ctx.arc(vx, vy, 0.3, 0, TAU); ctx.fill();
+      }
+  }
+
   function drawObstacles() {
     for (const o of S.L.obstacles || []) {
       if (o.type === 'pole') {
@@ -2287,6 +2405,10 @@
         ctx.fillStyle = 'rgba(160,185,220,0.6)';
         ctx.fillRect(-len * 0.32, wid / 2 - 0.3, len * 0.42, 0.14);
         ctx.restore();
+      } else if (o.type === 'lawn') {
+        drawLawn(o);
+      } else if (o.type === 'building') {
+        drawBuilding(o);
       } else {
         // lot island: a raised curb with snowy grass and little trees
         ctx.fillStyle = '#8a929c'; roundRect(ctx, o.x, o.y, o.w, o.h, 0.5); ctx.fill();

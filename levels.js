@@ -3,7 +3,8 @@
 // clear: rectangles that start with no snow (where the truck is parked).
 // zones: drop zones; capacity is a share of all the snow on the lot
 //        (all zones together must hold at least 130%).
-// obstacles: { type: 'pole', x, y }, { type: 'car', x, y, w, h, color } (parked, solid)
+// obstacles: { type: 'pole', x, y }, { type: 'car', x, y, w, h, color } (parked, solid),
+//   island / lawn / building blocks (solid) that shape the lot
 //            or { type: 'island', x, y, w, h }.
 // keepClear: red spots that must end with no snow for the third star:
 //            { type: 'door' | 'hydrant' | 'accessible', x, y, w, h }.
@@ -47,6 +48,8 @@
   }
   const car = (x, y, color) => ({ type: 'car', x, y, w: 2, h: 3, color });
   const isl = (x, y, w, h) => ({ type: 'island', x, y, w, h }); // raised curb island with grass and trees
+  const lawn = (x, y, w, h) => ({ type: 'lawn', x, y, w, h }); // snowy park with trees; gives the lot its shape
+  const building = (x, y, w, h, color) => ({ type: 'building', x, y, w, h, color }); // flat roof seen from above
   // Big jobs: snow keeps falling for the first part of the job (depth per tile per second).
   const SNOWFALL = window.CONFIG.snowfall;
 
@@ -123,26 +126,24 @@
       powerUps: [{ x: 20, y: 6, type: 'turboPush' }, { x: 6, y: 13, type: 'neighbor' }, { x: 30, y: 20, type: 'slowSunrise' }, { x: 14, y: 20, type: 'hotCocoa' }],
       entrance: { x: 17, w: 5 }, open: 330, tip: 'zoneFull',
     }),
+    // L-shaped: a snowy park fills the bottom-right corner
     job(8, {
-      name: 'Toy Shop', w: 40, h: 26, snow: 'regular',
-      drifts: [{ x: 0, y: 12, w: 36, h: 2, depth: 2 }],
+      name: 'Toy Shop', w: 40, h: 26, snow: 'regular', depth: 1,
+      drifts: [{ x: 6, y: 12, w: 30, h: 2, depth: 2 }],
       zones: [
-        { x: 36, y: 1, w: 4, h: 8, capacity: 0.45 },
-        { x: 36, y: 17, w: 4, h: 8, capacity: 0.45 },
-        { x: 6, y: 22, w: 6, h: 4, capacity: 0.5 },
+        { x: 36, y: 1, w: 4, h: 9, capacity: 0.5 },
+        { x: 20, y: 20, w: 4, h: 6, capacity: 0.5 },
+        { x: 0, y: 20, w: 4, h: 6, capacity: 0.45 },
       ],
       obstacles: [
-        car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(25, 1, '#f1c40f'), car(29, 1, '#2fa84f'),
-        car(13, 16, '#8e44ad'), car(21, 16, '#16a085'), car(29, 16, '#e8941a'),
+        lawn(24, 14, 16, 12),
+        car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(25, 1, '#2fa84f'), car(29, 1, '#f1c40f'),
+        car(11, 16, '#8e44ad'), car(15, 16, '#16a085'),
       ],
-      keepClear: [
-        { type: 'door', x: 19, y: 0, w: 2, h: 2 },
-        { type: 'accessible', x: 5, y: 1, w: 3, h: 4 },
-        { type: 'hydrant', x: 0, y: 20, w: 2, h: 2 },
-      ],
+      keepClear: [{ type: 'door', x: 19, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 14, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 18, y: 8, type: 'plowWings' }, { x: 32, y: 12, type: 'snowMelter' }, { x: 8, y: 18, type: 'hotCocoa' }, { x: 26, y: 22, type: 'saltBlast' }],
-      entrance: { x: 24, w: 5 }, open: 360,
+      powerUps: [{ x: 16, y: 8, type: 'hotCocoa' }, { x: 30, y: 10, type: 'plowWings' }, { x: 7, y: 22, type: 'snowMelter' }, { x: 17, y: 22, type: 'saltBlast' }],
+      entrance: { x: 8, w: 5 }, open: 360,
     }),
     job(9, {
       name: 'Post Office', w: 42, h: 26, snow: 'regular',
@@ -165,26 +166,24 @@
       powerUps: [{ x: 16, y: 8, type: 'turboPush' }, { x: 26, y: 20, type: 'neighbor' }, { x: 6, y: 16, type: 'slowSunrise' }, { x: 34, y: 5, type: 'hotCocoa' }],
       entrance: { x: 12, w: 5 }, open: 390,
     }),
+    // U-shaped: the lot wraps around the town hall's own building
     job(10, {
       name: 'Town Hall', w: 44, h: 28, snow: 'regular', depth: 2,
-      drifts: [{ x: 4, y: 24, w: 36, h: 2, depth: 3 }],
+      drifts: [{ x: 16, y: 10, w: 20, h: 3, depth: 3 }],
       zones: [
-        { x: 40, y: 1, w: 4, h: 8, capacity: 0.45 },
-        { x: 40, y: 12, w: 4, h: 8, capacity: 0.45 },
-        { x: 0, y: 20, w: 4, h: 8, capacity: 0.5 },
+        { x: 40, y: 1, w: 4, h: 10, capacity: 0.45 },
+        { x: 40, y: 18, w: 4, h: 10, capacity: 0.5 },
+        { x: 0, y: 20, w: 4, h: 8, capacity: 0.45 },
       ],
       obstacles: [
+        building(14, 15, 16, 13, '#8e5a3c'),
         car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(29, 1, '#2fa84f'), car(33, 1, '#f1c40f'),
-        car(9, 12, '#8e44ad'), car(17, 12, '#16a085'), car(25, 12, '#e8941a'), car(33, 12, '#2f6db5'),
+        car(9, 16, '#8e44ad'), car(33, 16, '#16a085'),
       ],
-      keepClear: [
-        { type: 'door', x: 21, y: 0, w: 2, h: 2 },
-        { type: 'accessible', x: 5, y: 1, w: 3, h: 4 },
-        { type: 'hydrant', x: 42, y: 22, w: 2, h: 2 },
-      ],
+      keepClear: [{ type: 'door', x: 21, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 42, y: 14, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 22, y: 7, type: 'snowMelter' }, { x: 14, y: 20, type: 'turboPush' }, { x: 30, y: 22, type: 'plowWings' }, { x: 36, y: 6, type: 'hotCocoa' }],
-      entrance: { x: 20, w: 5 }, open: 420,
+      powerUps: [{ x: 35, y: 24, type: 'snowMelter' }, { x: 20, y: 6, type: 'turboPush' }, { x: 6, y: 18, type: 'plowWings' }, { x: 34, y: 8, type: 'hotCocoa' }],
+      entrance: { x: 6, w: 5 }, open: 420,
     }),
 
     // ----- Shopping center: wet snow, lot islands, several zones -----
@@ -219,22 +218,26 @@
       powerUps: [{ x: 20, y: 26, type: 'snowMelter' }, { x: 40, y: 15, type: 'turboPush' }, { x: 6, y: 10, type: 'hotCocoa' }, { x: 28, y: 6, type: 'saltBlast' }],
       entrance: { x: 30, w: 5 }, open: 450,
     }),
+    // T-shaped: park lawns on both bottom corners, one wide lane down the middle
     job(13, {
       name: 'Pet Store', w: 54, h: 34, snow: 'regular', depth: 2,
-      wet: [{ x: 0, y: 14, w: 10, h: 8 }, { x: 40, y: 14, w: 10, h: 8 }],
+      wet: [{ x: 22, y: 18, w: 10, h: 8 }, { x: 8, y: 9, w: 8, h: 5 }],
       zones: [
-        { x: 50, y: 1, w: 4, h: 8, capacity: 0.35 }, { x: 50, y: 12, w: 4, h: 8, capacity: 0.35 },
-        { x: 50, y: 24, w: 4, h: 9, capacity: 0.35 }, { x: 24, y: 30, w: 8, h: 4, capacity: 0.35 },
+        { x: 50, y: 1, w: 4, h: 11, capacity: 0.4 },
+        { x: 18, y: 28, w: 4, h: 6, capacity: 0.35 },
+        { x: 32, y: 28, w: 4, h: 6, capacity: 0.35 },
+        { x: 44, y: 12, w: 6, h: 4, capacity: 0.3 },
       ],
       obstacles: [
-        isl(10, 12, 30, 2), isl(10, 22, 30, 2),
-        car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'), car(33, 1, '#f1c40f'), car(37, 1, '#8e44ad'), car(41, 1, '#16a085'),
-        car(13, 14, '#e8941a'), car(21, 14, '#2f6db5'), car(29, 14, '#e2453c'), car(37, 14, '#2fa84f'), car(17, 19, '#f1c40f'), car(33, 19, '#8e44ad'),
+        lawn(0, 16, 18, 18), lawn(36, 16, 18, 18),
+        isl(16, 9, 22, 2),
+        car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'),
+        car(37, 1, '#f1c40f'), car(41, 1, '#8e44ad'), car(45, 1, '#16a085'),
       ],
-      keepClear: [{ type: 'door', x: 26, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 26, w: 2, h: 2 }],
+      keepClear: [{ type: 'door', x: 26, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 13, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 26, y: 8, type: 'plowWings' }, { x: 44, y: 28, type: 'neighbor' }, { x: 6, y: 30, type: 'slowSunrise' }, { x: 30, y: 18, type: 'hotCocoa' }],
-      entrance: { x: 12, w: 5 }, open: 480,
+      powerUps: [{ x: 26, y: 6, type: 'plowWings' }, { x: 44, y: 8, type: 'neighbor' }, { x: 27, y: 24, type: 'slowSunrise' }, { x: 10, y: 13, type: 'hotCocoa' }],
+      entrance: { x: 25, w: 5 }, open: 480,
     }),
     job(14, {
       name: 'Grocery', w: 56, h: 36, snow: 'regular', depth: 2,
@@ -253,23 +256,25 @@
       powerUps: [{ x: 26, y: 30, type: 'snowMelter' }, { x: 48, y: 18, type: 'turboPush' }, { x: 6, y: 14, type: 'hotCocoa' }, { x: 40, y: 6, type: 'neighbor' }],
       entrance: { x: 30, w: 5 }, open: 510,
     }),
+    // Two lots joined by one lane through the middle of the store's back buildings
     job(15, {
       name: 'Department Store', w: 60, h: 38, snow: 'regular', depth: 2,
-      wet: [{ x: 0, y: 14, w: 10, h: 10 }, { x: 48, y: 14, w: 8, h: 10 }, { x: 20, y: 28, w: 20, h: 6 }],
+      wet: [{ x: 8, y: 26, w: 14, h: 8 }, { x: 40, y: 28, w: 12, h: 8 }],
       zones: [
-        { x: 56, y: 1, w: 4, h: 10, capacity: 0.35 }, { x: 56, y: 14, w: 4, h: 10, capacity: 0.35 },
-        { x: 56, y: 28, w: 4, h: 10, capacity: 0.35 }, { x: 26, y: 34, w: 10, h: 4, capacity: 0.35 },
+        { x: 56, y: 1, w: 4, h: 10, capacity: 0.35 },
+        { x: 56, y: 26, w: 4, h: 12, capacity: 0.35 },
+        { x: 0, y: 30, w: 4, h: 8, capacity: 0.35 },
+        { x: 40, y: 11, w: 8, h: 4, capacity: 0.35 },
       ],
       obstacles: [
-        isl(10, 12, 38, 2), isl(10, 24, 38, 2),
+        building(0, 15, 26, 8, '#5d6d7e'), lawn(36, 15, 24, 8),
         car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'), car(21, 1, '#f1c40f'),
         car(37, 1, '#8e44ad'), car(41, 1, '#16a085'), car(45, 1, '#e8941a'), car(49, 1, '#2f6db5'),
-        car(13, 14, '#e2453c'), car(21, 14, '#2fa84f'), car(33, 14, '#f1c40f'), car(41, 14, '#8e44ad'),
-        car(17, 21, '#16a085'), car(25, 21, '#e8941a'), car(37, 21, '#2f6db5'), car(45, 21, '#e2453c'),
+        car(44, 24, '#e2453c'), car(48, 24, '#2fa84f'),
       ],
-      keepClear: [{ type: 'door', x: 29, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 30, w: 2, h: 2 }],
+      keepClear: [{ type: 'door', x: 29, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 24, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 30, y: 7, type: 'plowWings' }, { x: 52, y: 26, type: 'snowMelter' }, { x: 8, y: 32, type: 'slowSunrise' }, { x: 30, y: 19, type: 'hotCocoa' }],
+      powerUps: [{ x: 30, y: 7, type: 'plowWings' }, { x: 30, y: 19, type: 'snowMelter' }, { x: 8, y: 35, type: 'slowSunrise' }, { x: 50, y: 32, type: 'hotCocoa' }],
       entrance: { x: 14, w: 5 }, open: 540,
     }),
 
@@ -293,27 +298,31 @@
       powerUps: [{ x: 30, y: 8, type: 'turboPush' }, { x: 50, y: 20, type: 'neighbor' }, { x: 20, y: 33, type: 'snowMelter' }, { x: 8, y: 22, type: 'hotCocoa' }],
       entrance: { x: 44, w: 5 }, open: 600, tip: 'snowfall',
     }),
+    // L-shaped: the hospital's new wing takes the bottom-right corner
     job(17, {
       name: 'Hospital', w: 68, h: 42, snow: 'wet', depth: 2, snowfall: SNOWFALL,
-      drifts: [{ x: 44, y: 31, w: 16, h: 6, depth: 3 }],
+      drifts: [{ x: 6, y: 36, w: 24, h: 4, depth: 3 }],
       zones: [
-        { x: 64, y: 1, w: 4, h: 12, capacity: 0.35 }, { x: 64, y: 16, w: 4, h: 12, capacity: 0.35 },
-        { x: 64, y: 31, w: 4, h: 11, capacity: 0.35 }, { x: 30, y: 38, w: 12, h: 4, capacity: 0.35 },
+        { x: 64, y: 1, w: 4, h: 12, capacity: 0.35 },
+        { x: 36, y: 30, w: 4, h: 12, capacity: 0.35 },
+        { x: 0, y: 30, w: 4, h: 12, capacity: 0.35 },
+        { x: 52, y: 18, w: 10, h: 4, capacity: 0.35 },
       ],
       obstacles: [
-        isl(10, 14, 44, 2), isl(10, 28, 44, 2),
+        building(40, 22, 28, 20, '#c0392b'),
+        isl(10, 12, 26, 2),
         car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'), car(21, 1, '#f1c40f'), car(25, 1, '#8e44ad'),
         car(45, 1, '#16a085'), car(49, 1, '#e8941a'), car(53, 1, '#2f6db5'), car(57, 1, '#e2453c'),
-        car(13, 16, '#2fa84f'), car(21, 16, '#f1c40f'), car(29, 16, '#8e44ad'), car(45, 16, '#16a085'), car(53, 16, '#e8941a'),
-        car(17, 25, '#2f6db5'), car(25, 25, '#e2453c'), car(37, 25, '#2fa84f'), car(49, 25, '#f1c40f'),
+        car(14, 14, '#2fa84f'), car(22, 14, '#f1c40f'), car(30, 14, '#8e44ad'),
+        car(14, 26, '#16a085'), car(26, 26, '#e8941a'),
       ],
       keepClear: [
         { type: 'door', x: 33, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 },
         { type: 'accessible', x: 37, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 22, w: 2, h: 2 },
       ],
       keepEntrance: true,
-      powerUps: [{ x: 36, y: 9, type: 'plowWings' }, { x: 58, y: 22, type: 'slowSunrise' }, { x: 6, y: 34, type: 'hotCocoa' }, { x: 40, y: 33, type: 'saltBlast' }],
-      entrance: { x: 20, w: 5 }, open: 630,
+      powerUps: [{ x: 36, y: 8, type: 'plowWings' }, { x: 60, y: 12, type: 'slowSunrise' }, { x: 8, y: 22, type: 'hotCocoa' }, { x: 30, y: 34, type: 'saltBlast' }],
+      entrance: { x: 16, w: 5 }, open: 630,
     }),
     job(18, {
       name: 'Ice Rink', w: 72, h: 45, snow: 'wet', depth: 2, snowfall: SNOWFALL,
@@ -335,46 +344,51 @@
       powerUps: [{ x: 34, y: 8, type: 'turboPush' }, { x: 60, y: 23, type: 'snowMelter' }, { x: 20, y: 38, type: 'neighbor' }, { x: 6, y: 10, type: 'hotCocoa' }],
       entrance: { x: 48, w: 5 }, open: 660,
     }),
+    // Three long lanes joined end to end, like a snake, between platform lawns
     job(19, {
       name: 'Train Station', w: 76, h: 48, snow: 'wet', depth: 2, snowfall: SNOWFALL,
-      drifts: [{ x: 20, y: 36, w: 12, h: 8, depth: 3 }],
+      drifts: [{ x: 24, y: 40, w: 12, h: 6, depth: 3 }],
       zones: [
-        { x: 72, y: 1, w: 4, h: 13, capacity: 0.3 }, { x: 72, y: 17, w: 4, h: 13, capacity: 0.3 },
-        { x: 72, y: 33, w: 4, h: 15, capacity: 0.3 }, { x: 0, y: 36, w: 4, h: 12, capacity: 0.25 },
-        { x: 34, y: 44, w: 12, h: 4, capacity: 0.25 },
+        { x: 72, y: 1, w: 4, h: 12, capacity: 0.3 },
+        { x: 72, y: 20, w: 4, h: 12, capacity: 0.3 },
+        { x: 0, y: 20, w: 4, h: 12, capacity: 0.3 },
+        { x: 0, y: 38, w: 4, h: 10, capacity: 0.25 },
+        { x: 72, y: 38, w: 4, h: 10, capacity: 0.25 },
       ],
       obstacles: [
-        isl(10, 16, 52, 2), isl(10, 32, 52, 2),
+        lawn(0, 16, 56, 4), lawn(20, 32, 56, 4),
         car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'), car(21, 1, '#f1c40f'), car(25, 1, '#8e44ad'), car(29, 1, '#16a085'),
         car(45, 1, '#e8941a'), car(49, 1, '#2f6db5'), car(53, 1, '#e2453c'), car(57, 1, '#2fa84f'), car(61, 1, '#f1c40f'), car(65, 1, '#8e44ad'),
-        car(13, 18, '#16a085'), car(25, 18, '#e8941a'), car(37, 18, '#2f6db5'), car(49, 18, '#e2453c'), car(61, 18, '#2fa84f'),
-        car(17, 29, '#f1c40f'), car(29, 29, '#8e44ad'), car(41, 29, '#16a085'), car(53, 29, '#e8941a'),
+        car(12, 20, '#16a085'), car(16, 20, '#e8941a'), car(28, 20, '#2f6db5'), car(32, 20, '#e2453c'), car(44, 20, '#2fa84f'),
+        car(52, 36, '#f1c40f'), car(56, 36, '#8e44ad'),
       ],
-      keepClear: [{ type: 'door', x: 37, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 26, w: 2, h: 2 }],
+      keepClear: [{ type: 'door', x: 37, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 13, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 40, y: 9, type: 'plowWings' }, { x: 66, y: 25, type: 'slowSunrise' }, { x: 8, y: 40, type: 'hotCocoa' }, { x: 56, y: 40, type: 'snowMelter' }],
-      entrance: { x: 16, w: 5 }, open: 690,
+      powerUps: [{ x: 40, y: 9, type: 'plowWings' }, { x: 64, y: 26, type: 'slowSunrise' }, { x: 8, y: 42, type: 'hotCocoa' }, { x: 64, y: 42, type: 'snowMelter' }],
+      entrance: { x: 40, w: 5 }, open: 690,
     }),
+    // A ring road all the way around the terminal building
     job(20, {
       name: 'Airport Parking', w: 80, h: 50, snow: 'wet', depth: 2, snowfall: SNOWFALL,
-      drifts: [{ x: 44, y: 41, w: 20, h: 5, depth: 3 }],
+      drifts: [{ x: 40, y: 45, w: 12, h: 3, depth: 3 }],
       zones: [
-        { x: 76, y: 1, w: 4, h: 14, capacity: 0.3 }, { x: 76, y: 18, w: 4, h: 14, capacity: 0.3 },
-        { x: 76, y: 35, w: 4, h: 15, capacity: 0.3 }, { x: 0, y: 38, w: 4, h: 12, capacity: 0.25 },
-        { x: 30, y: 46, w: 12, h: 4, capacity: 0.25 },
+        { x: 76, y: 1, w: 4, h: 14, capacity: 0.3 },
+        { x: 76, y: 18, w: 4, h: 14, capacity: 0.3 },
+        { x: 76, y: 35, w: 4, h: 15, capacity: 0.3 },
+        { x: 0, y: 38, w: 4, h: 12, capacity: 0.25 },
+        { x: 0, y: 20, w: 4, h: 10, capacity: 0.25 },
       ],
       obstacles: [
-        isl(10, 12, 56, 2), isl(10, 25, 56, 2), isl(10, 38, 56, 2),
+        building(22, 17, 36, 17, '#34495e'),
+        isl(12, 10, 56, 2), isl(12, 40, 56, 2),
         car(9, 1, '#e2453c'), car(13, 1, '#2f6db5'), car(17, 1, '#2fa84f'), car(21, 1, '#f1c40f'), car(25, 1, '#8e44ad'), car(29, 1, '#16a085'), car(33, 1, '#e8941a'),
         car(45, 1, '#2f6db5'), car(49, 1, '#e2453c'), car(53, 1, '#2fa84f'), car(57, 1, '#f1c40f'), car(61, 1, '#8e44ad'), car(65, 1, '#16a085'), car(69, 1, '#e8941a'),
-        car(13, 14, '#2f6db5'), car(21, 14, '#e2453c'), car(29, 14, '#2fa84f'), car(37, 14, '#f1c40f'), car(45, 14, '#8e44ad'), car(53, 14, '#16a085'), car(61, 14, '#e8941a'),
-        car(17, 22, '#2f6db5'), car(33, 22, '#e2453c'), car(49, 22, '#2fa84f'), car(65, 22, '#f1c40f'),
-        car(13, 27, '#8e44ad'), car(25, 27, '#16a085'), car(41, 27, '#e8941a'), car(57, 27, '#2f6db5'),
-        car(21, 35, '#e2453c'), car(37, 35, '#2fa84f'), car(53, 35, '#f1c40f'),
+        car(17, 12, '#2f6db5'), car(61, 12, '#f1c40f'),
+        car(21, 42, '#8e44ad'), car(33, 42, '#16a085'), car(45, 42, '#e8941a'),
       ],
-      keepClear: [{ type: 'door', x: 39, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 30, w: 2, h: 2 }],
+      keepClear: [{ type: 'door', x: 39, y: 0, w: 2, h: 2 }, { type: 'accessible', x: 5, y: 1, w: 3, h: 4 }, { type: 'hydrant', x: 0, y: 34, w: 2, h: 2 }],
       keepEntrance: true,
-      powerUps: [{ x: 36, y: 6, type: 'turboPush' }, { x: 70, y: 30, type: 'neighbor' }, { x: 24, y: 44, type: 'snowMelter' }, { x: 6, y: 20, type: 'hotCocoa' }],
+      powerUps: [{ x: 36, y: 6, type: 'turboPush' }, { x: 68, y: 26, type: 'neighbor' }, { x: 26, y: 37, type: 'snowMelter' }, { x: 12, y: 26, type: 'hotCocoa' }],
       entrance: { x: 56, w: 5 }, open: 720,
     }),
   ];
