@@ -177,10 +177,14 @@ button.buy.max { background: #ffd23f; color: #6b4d00; box-shadow: 0 4px 0 #c9a11
 .pu { position: relative; width: 72px; height: 72px; border-radius: 50%; background: #8e44ad; box-shadow: 0 5px 0 #5e2a74; color: #fff; touch-action: manipulation; }
 .pu .ic { font-size: 36px; line-height: 72px; }
 .pu .key { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #1e3d6b; font-size: 14px; font-weight: 800; line-height: 24px; }
-.pu.empty { background: rgba(255,255,255,.25); box-shadow: none; border: 3px dashed rgba(255,255,255,.7); }
+.pu.empty { background: rgba(30,61,107,.55); box-shadow: 0 3px 8px rgba(0,0,0,.25); border: 3px dashed rgba(255,255,255,.9); }
 .pu.empty .key { opacity: .5; }
 .pu.wait { filter: grayscale(.8); opacity: .7; }
 .pu.nope { animation: shake .4s; }
+.pu.got { animation: got .45s; }
+@keyframes got { 0% { transform: scale(1); } 40% { transform: scale(1.35); box-shadow: 0 0 0 10px rgba(255,210,63,.6); } 100% { transform: scale(1); } }
+#powerBar.full .pu:not(.empty) { animation: glow .6s infinite alternate; }
+@keyframes glow { from { box-shadow: 0 5px 0 #5e2a74, 0 0 0 0 rgba(255,210,63,.9); } to { box-shadow: 0 5px 0 #5e2a74, 0 0 0 12px rgba(255,210,63,.4); } }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 .town { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; margin-bottom: 12px; background: #f4f8fc; }

@@ -377,7 +377,7 @@
       clock: 0, clockOn: diff.clock, finishClock: 0, autoRev: 0,
       spots, kcSnowy: spots.length, kcAtEnd: 0,
       buried: new Map(), items: [], held: [null, null], effects: {}, lateSpawned: false, melted: 0,
-      puTipUntil: 0, puTipShown: false, fullTipUntil: 0, fullZone: null,
+      puTipUntil: 0, puTipShown: false, slotsFullUntil: -99, slotsFullItem: null, fullTipUntil: 0, fullZone: null,
       lot: 0, walk: 0, lotSalt: 0, walkSalt: 0,
       clearAtEnd: 0, finishTime: 0, openTimer: 0,
       stagePrompted: false,
@@ -884,12 +884,20 @@
       const it = S.items[k];
       it.t += DT;
       if (it.t < 0.5) continue; // let it pop up first
+      // picked up by touching it with the truck or its blade
+      const [bx, by] = bladeCenter();
+      const near = Math.min(Math.hypot(it.x - t.x, it.y - t.y), Math.hypot(it.x - bx, it.y - by)) < C.powerUpRules.pickupRadius;
       const slot = S.held.indexOf(null);
-      if (slot < 0) continue;
-      if (Math.hypot(it.x - t.x, it.y - t.y) < C.powerUpRules.pickupRadius + 1) {
+      if (slot < 0) {
+        // both slots full: tell the player why it stays on the ground
+        if (near && S.time > S.slotsFullUntil + 4) { S.slotsFullUntil = S.time + 3; S.slotsFullItem = it; }
+        continue;
+      }
+      if (near) {
         S.held[slot] = it.type;
         S.items.splice(k, 1);
         Sound.tone([660, 990], 0.07, 0.12, 0.25);
+        flyToSlot(it, slot);
         if (!S.puTipShown) { S.puTipShown = true; S.puTipUntil = S.time + 5; }
       }
     }
@@ -899,6 +907,35 @@
         delete S.effects[k];
         if (k === 'neighbor') S.helpers = S.helpers.filter((h) => !h.temp);
       }
+    }
+  }
+
+  // A picked-up power-up flies from the ground into its slot, and the slot pops.
+  const flyers = [];
+  function flyToSlot(it, slot) {
+    const [x, y] = toScreen(it.x, it.y);
+    flyers.push({ type: it.type, x0: x, y0: y, slot, t0: performance.now() });
+  }
+  function drawFlyers() {
+    const now = performance.now();
+    for (let k = flyers.length - 1; k >= 0; k--) {
+      const f = flyers[k], el = $('pu' + f.slot);
+      const p = Math.min(1, (now - f.t0) / 550);
+      if (p >= 1 || !el) {
+        flyers.splice(k, 1);
+        if (el) { el.classList.remove('got'); void el.offsetWidth; el.classList.add('got'); }
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      const x1 = r.left + r.width / 2, y1 = r.top + r.height / 2;
+      const e = p * p * (3 - 2 * p);
+      const x = f.x0 + (x1 - f.x0) * e, y = f.y0 + (y1 - f.y0) * e - Math.sin(p * Math.PI) * 120;
+      const size = 34 + Math.sin(p * Math.PI) * 26;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,230,90,0.5)'; ctx.beginPath(); ctx.arc(x, y, size * 0.75, 0, TAU); ctx.fill();
+      ctx.font = size + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(C.powerUps[f.type].icon, x, y);
+      ctx.restore();
     }
   }
 
@@ -2229,6 +2266,8 @@
   // The two power-up slots and the timers of power-ups in use (HTML, over the canvas).
   let powerSig = '';
   function updatePowerUI() {
+    const full = S.time < S.slotsFullUntil;
+    $('powerBar').classList.toggle('full', full);
     const sig = S.held.join(',') + '|' + S.stage + '|' + Object.entries(S.effects).map(([k, v]) => k + Math.ceil(v)).join(',');
     if (sig === powerSig) return;
     powerSig = sig;
@@ -2578,6 +2617,12 @@
       }
       return;
     }
+    if (S.time < S.slotsFullUntil && S.slotsFullItem && S.items.includes(S.slotsFullItem)) {
+      const r = $('pu0').getBoundingClientRect();
+      const b = drawBubble(r.left - 150, r.top - 20 + bob, 'Full! Use one first');
+      drawArrow(b.x + b.w + 4, b.y + b.h / 2, r.left - 6, r.top + r.height / 2, '#ffd23f');
+      return;
+    }
     if (S.time < S.puTipUntil && S.held.some(Boolean)) {
       const r = $('pu' + Math.max(0, S.held.findIndex(Boolean))).getBoundingClientRect();
       const b = drawBubble(r.left - 140, r.top + bob, 'Tap to use!', { key: false });
@@ -2761,7 +2806,7 @@
     ctx.setTransform(d, 0, 0, d, 0, 0);
     drawLoadBar();
     drawFlakes();
-    if (screen === 'play') { drawZoneArrows(); drawTips(); drawStick(); }
+    if (screen === 'play') { drawZoneArrows(); drawTips(); drawStick(); drawFlyers(); }
     if (debug) drawDebug();
     updateSunrise();
     updatePowerUI();
