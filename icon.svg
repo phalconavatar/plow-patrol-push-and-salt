@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect x="0" y="0" width="512" height="512" fill="#2f86e0"/>
+  <!-- shadow -->
+  <ellipse cx="270" cy="404" rx="190" ry="22" fill="#1f62a8"/>
+  <!-- snow pile pushed by the blade -->
+  <path d="M72 396 C72 330 100 300 132 300 C150 270 186 282 186 318 L186 396 Z" fill="#ffffff" stroke="#1e3d6b" stroke-width="12" stroke-linejoin="round"/>
+  <!-- blade arm -->
+  <rect x="180" y="300" width="70" height="26" fill="#1e3d6b"/>
+  <!-- blade -->
+  <path d="M150 220 L196 220 C178 270 178 340 196 396 L150 396 C134 340 134 270 150 220 Z" fill="#ffc21a" stroke="#1e3d6b" stroke-width="14" stroke-linejoin="round"/>
+  <!-- truck body -->
+  <path d="M230 260 L310 260 L310 160 L404 160 C420 160 432 172 432 188 L432 360 L230 360 Z" fill="#ffc21a" stroke="#1e3d6b" stroke-width="14" stroke-linejoin="round"/>
+  <!-- window -->
+  <rect x="334" y="182" width="74" height="62" rx="8" fill="#ffffff" stroke="#1e3d6b" stroke-width="10"/>
+  <!-- roof light -->
+  <rect x="340" y="124" width="56" height="30" rx="10" fill="#ff6a2b" stroke="#1e3d6b" stroke-width="12"/>
+  <!-- wheels -->
+  <circle cx="276" cy="364" r="44" fill="#1e3d6b"/>
+  <circle cx="276" cy="364" r="16" fill="#ffffff"/>
+  <circle cx="388" cy="364" r="44" fill="#1e3d6b"/>
+  <circle cx="388" cy="364" r="16" fill="#ffffff"/>
+</svg>

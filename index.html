@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Plow Patrol: Push and Salt</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <button id="btnMap" class="hud-btn" aria-label="Jobs">&#9776;</button>
+  <div id="jobName"></div>
+  <div class="meters">
+    <div class="meter" aria-label="Lot">
+      <span class="meter-icon">&#127359;&#65039;</span>
+      <div class="meter-track"><div id="lotFill" class="meter-fill"></div><div id="lotGoal" class="meter-goal"></div></div>
+      <span id="lotPct" class="pct">0%</span>
+    </div>
+    <div class="meter" aria-label="Sidewalks">
+      <span class="meter-icon">&#128694;</span>
+      <div class="meter-track"><div id="walkFill" class="meter-fill"></div><div id="walkGoal" class="meter-goal"></div></div>
+      <span id="walkPct" class="pct">0%</span>
+    </div>
+  </div>
+  <button id="btnSalt" class="hud-btn wide hidden">&#129474; Salt &#10140;</button>
+  <button id="btnRestart" class="hud-btn" aria-label="Restart">&#8635;</button>
+  <button id="btnPause" class="hud-btn" aria-label="Pause">&#10074;&#10074;</button>
+  <button id="btnMute" class="hud-btn" aria-label="Sound">&#128266;</button>
+</div>
+<div id="sunrise" class="hidden" aria-label="Time until the store opens">
+  <div id="sunFill"></div>
+  <div id="sunIcon">&#9728;&#65039;</div>
+  <div id="sunStore">&#127978;</div>
+</div>
+
+<button id="reverseBtn" class="hidden" aria-label="Back up">
+  <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+    <path d="M32 54 L12 30 H24 V10 H40 V30 H52 Z" fill="#fff"/>
+  </svg>
+  <span>Back</span>
+</button>
+
+<div id="powerBar" class="hidden">
+  <div id="effects"></div>
+  <button id="pu0" class="pu empty" aria-label="Power-up 1"></button>
+  <button id="pu1" class="pu empty" aria-label="Power-up 2"></button>
+</div>
+
+<div id="titlePanel" class="panel">
+  <div class="card">
+    <h1>Plow Patrol</h1>
+    <p class="tagline">Push and Salt</p>
+    <p class="sub">Who's playing?</p>
+    <div id="slotList" class="slot-list"></div>
+    <p class="keys">Keyboard: &#8593; forward &middot; &#8595; back &middot; &#8592; &#8594; turn (or W S A D)</p>
+    <p class="keys">Hold &#128465;&#65039; for 3 seconds to erase a player</p>
+  </div>
+</div>
+
+<div id="avatarPanel" class="panel hidden">
+  <div class="card">
+    <h2>Pick your player</h2>
+    <div id="avatarList" class="pick-grid"></div>
+    <div class="row"><button id="btnAvatarBack" class="big alt">&#10094; Back</button></div>
+  </div>
+</div>
+
+<div id="jobsPanel" class="panel hidden">
+  <div class="card wide">
+    <div class="jobs-head">
+      <span id="jobsWho" class="who"></span>
+      <span id="money" class="money"></span>
+    </div>
+    <div id="townMap" class="town">
+      <canvas id="townCanvas"></canvas>
+      <div id="townPins"></div>
+    </div>
+    <div class="row">
+      <button id="btnPlayers" class="big alt">&#10094; Players</button>
+      <button id="btnSound" class="big alt">&#128266;</button>
+      <button id="btnDiff" class="big alt"></button>
+      <button id="btnGarage" class="big">&#128295; Garage</button>
+    </div>
+  </div>
+</div>
+
+<div id="garagePanel" class="panel hidden">
+  <div class="card wide">
+    <div class="jobs-head">
+      <h2>&#128295; Garage</h2>
+      <span id="garageMoney" class="money"></span>
+    </div>
+    <div class="tabs">
+      <button id="tabTruck" class="tab on">&#128666; Truck</button>
+      <button id="tabCrew" class="tab">&#128119; Crew</button>
+    </div>
+    <div id="garageList" class="glist"></div>
+    <div class="row">
+      <button id="btnGarageJobs" class="big alt">&#9776; Jobs</button>
+      <button id="btnGarageNext" class="big">Next job &#10140;</button>
+    </div>
+  </div>
+</div>
+
+<div id="namePanel" class="panel over hidden">
+  <div class="card">
+    <canvas id="namePic" width="120" height="120"></canvas>
+    <h2>Pick a name</h2>
+    <div id="nameList" class="pick-grid names"></div>
+  </div>
+</div>
+
+<div id="jobPanel" class="panel hidden">
+  <div class="card">
+    <h2 id="jobTitle"></h2>
+    <canvas id="jobPreview"></canvas>
+    <div id="jobInfo" class="info-row"></div>
+    <div id="jobStars" class="star-row small"></div>
+    <div class="row">
+      <button id="btnJobBack" class="big alt">&#10094; Jobs</button>
+      <button id="btnJobStart" class="big">Start &#9654;</button>
+    </div>
+  </div>
+</div>
+
+<div id="stagePanel" class="panel hidden">
+  <div class="card">
+    <div class="stars">&#10004;&#65039;</div>
+    <h2>Snow cleared!</h2>
+    <p id="stageNote" class="sub"></p>
+    <div class="row">
+      <button id="btnKeep" class="big alt">Keep plowing</button>
+      <button id="btnStartSalt" class="big">&#129474; Salt it! &#10140;</button>
+    </div>
+  </div>
+</div>
+
+<div id="resultsPanel" class="panel hidden">
+  <div class="card">
+    <h2>Store is open!</h2>
+    <div id="resStars" class="star-row"></div>
+    <div id="resPay" class="pay"></div>
+    <p id="resTime" class="sub"></p>
+    <div class="row">
+      <button id="btnResJobs" class="big alt">&#9776; Jobs</button>
+      <button id="btnResReplay" class="big alt">&#8635; Again</button>
+      <button id="btnResGarage" class="big">&#128295; Garage &#10140;</button>
+    </div>
+  </div>
+</div>
+
+<div id="pausePanel" class="panel hidden">
+  <div class="card">
+    <h2>Paused</h2>
+    <div class="row">
+      <button id="btnDiffPause" class="big alt"></button>
+      <button id="btnResume" class="big">&#9654; Play</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
